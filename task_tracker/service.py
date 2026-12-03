@@ -1,5 +1,6 @@
 """In-memory task service used to demo the AiNxt SDLC pipeline."""
 
+from datetime import date, datetime
 from typing import Optional
 
 from .models import Priority, Task
@@ -14,13 +15,26 @@ class TaskService:
         self._tasks: dict[int, Task] = {}
         self._next_id = 1
 
-    def add_task(self, title: str, priority: Priority = Priority.MEDIUM) -> Task:
+    @staticmethod
+    def _validate_due_date(value: Optional[date]) -> None:
+        if value is not None and (not isinstance(value, date) or isinstance(value, datetime)):
+            raise TypeError("due_date must be a date (not datetime) or None")
+
+    def add_task(
+        self,
+        title: str,
+        priority: Priority = Priority.MEDIUM,
+        due_date: Optional[date] = None,
+    ) -> Task:
         title = (title or "").strip()
         if not title:
             raise ValueError("title must not be empty")
         if len(title) > 200:
             raise ValueError("title must be at most 200 characters")
-        task = Task(id=self._next_id, title=title, priority=Priority(priority))
+        self._validate_due_date(due_date)
+        task = Task(
+            id=self._next_id, title=title, priority=Priority(priority), due_date=due_date
+        )
         self._tasks[task.id] = task
         self._next_id += 1
         return task
@@ -30,6 +44,19 @@ class TaskService:
             return self._tasks[task_id]
         except KeyError:
             raise TaskNotFoundError(task_id) from None
+
+    def set_due_date(self, task_id: int, due_date: Optional[date]) -> Task:
+        task = self.get_task(task_id)
+        self._validate_due_date(due_date)
+        task.due_date = due_date
+        return task
+
+    def list_overdue(self, today: date) -> list[Task]:
+        return [
+            t
+            for t in self.list_tasks()
+            if t.due_date is not None and t.due_date < today and not t.done
+        ]
 
     def complete_task(self, task_id: int) -> Task:
         task = self.get_task(task_id)
