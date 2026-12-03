@@ -1,5 +1,6 @@
 """In-memory task service used to demo the AiNxt SDLC pipeline."""
 
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from .models import Priority, Task
@@ -14,13 +15,23 @@ class TaskService:
         self._tasks: dict[int, Task] = {}
         self._next_id = 1
 
-    def add_task(self, title: str, priority: Priority = Priority.MEDIUM) -> Task:
+    def add_task(self, title: str, priority: Priority = Priority.MEDIUM,
+                 due_date: Optional[date] = None) -> Task:
         title = (title or "").strip()
         if not title:
             raise ValueError("title must not be empty")
         if len(title) > 200:
             raise ValueError("title must be at most 200 characters")
-        task = Task(id=self._next_id, title=title, priority=Priority(priority))
+        if due_date is not None and (
+            isinstance(due_date, datetime) or not isinstance(due_date, date)
+        ):
+            raise ValueError("due_date must be a date")
+        task = Task(
+            id=self._next_id,
+            title=title,
+            priority=Priority(priority),
+            due_date=due_date,
+        )
         self._tasks[task.id] = task
         self._next_id += 1
         return task
@@ -41,3 +52,11 @@ class TaskService:
         if done is None:
             return tasks
         return [t for t in tasks if t.done is done]
+
+    def list_overdue_tasks(self, today: Optional[date] = None) -> list[Task]:
+        if today is None:
+            today = datetime.now(timezone.utc).date()
+        return [
+            t for t in self.list_tasks(done=False)
+            if t.due_date is not None and t.due_date < today
+        ]

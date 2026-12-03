@@ -41,3 +41,30 @@ def test_list_tasks_filters_by_done(svc):
     assert [t.title for t in svc.list_tasks(done=True)] == ["A"]
     assert [t.title for t in svc.list_tasks(done=False)] == ["B"]
     assert len(svc.list_tasks()) == 2
+
+
+from datetime import date, datetime, timedelta
+
+from task_tracker.models import Task
+
+TODAY = date(2026, 6, 15)
+
+
+def test_task_due_date_defaults_to_none():
+    assert Task(id=1, title="x").due_date is None
+
+
+@pytest.mark.parametrize("bad", [datetime(2026, 6, 15, 10, 0), "2026-06-15"])
+def test_add_task_rejects_non_date_due_date(svc, bad):
+    with pytest.raises(ValueError):
+        svc.add_task("x", due_date=bad)
+
+
+def test_overdue_only_open_tasks_strictly_before_today(svc):
+    yesterday = svc.add_task("y", due_date=TODAY - timedelta(days=1))
+    svc.add_task("today", due_date=TODAY)
+    svc.add_task("tomorrow", due_date=TODAY + timedelta(days=1))
+    done = svc.add_task("done", due_date=TODAY - timedelta(days=1))
+    svc.complete_task(done.id)
+    svc.add_task("none")
+    assert svc.list_overdue_tasks(today=TODAY) == [yesterday]
