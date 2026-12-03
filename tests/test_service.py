@@ -1,4 +1,5 @@
 import pytest
+from datetime import date, datetime, timedelta
 
 from task_tracker import Priority, TaskNotFoundError, TaskService
 
@@ -41,3 +42,38 @@ def test_list_tasks_filters_by_done(svc):
     assert [t.title for t in svc.list_tasks(done=True)] == ["A"]
     assert [t.title for t in svc.list_tasks(done=False)] == ["B"]
     assert len(svc.list_tasks()) == 2
+
+
+def test_add_task_due_date_optional(svc):
+    assert svc.add_task("a").due_date is None
+    d = date(2026, 1, 5)
+    assert svc.add_task("b", due_date=d).due_date == d
+
+
+@pytest.mark.parametrize("bad", [datetime(2026, 1, 5, 10, 0), "2026-01-05"])
+def test_add_task_rejects_non_date_due_date(svc, bad):
+    with pytest.raises(TypeError):
+        svc.add_task("a", due_date=bad)
+
+
+def test_set_due_date_updates_and_clears(svc):
+    t = svc.add_task("a")
+    d = date(2026, 1, 5)
+    assert svc.set_due_date(t.id, d).due_date == d
+    assert svc.set_due_date(t.id, None).due_date is None
+
+
+def test_set_due_date_unknown_id_raises(svc):
+    with pytest.raises(TaskNotFoundError):
+        svc.set_due_date(99, date(2026, 1, 5))
+
+
+def test_list_overdue_rules(svc):
+    today = date(2026, 6, 15)
+    due_today = svc.add_task("today", due_date=today)
+    yesterday = svc.add_task("yesterday", due_date=today - timedelta(days=1))
+    done_overdue = svc.add_task("done", due_date=today - timedelta(days=5))
+    svc.complete_task(done_overdue.id)
+    svc.add_task("none")
+    assert svc.list_overdue(today) == [yesterday]
+    assert due_today not in svc.list_overdue(today)

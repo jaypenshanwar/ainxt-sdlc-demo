@@ -1,8 +1,9 @@
 """Domain model for the demo task tracker."""
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from enum import Enum
+from typing import Optional
 
 
 class Priority(str, Enum):
@@ -18,3 +19,4 @@ class Task:
     priority: Priority = Priority.MEDIUM
     done: bool = False
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    due_date: Optional[date] = None
